@@ -1,0 +1,4 @@
+-r requirements.txt
+mini-swe-agent==2.4.6
+swebench==5.0.2
+mcp==2.3.0

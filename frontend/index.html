@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI 代码评审与修复平台</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="mark">{ }</span><div><strong>AI 代码评审与修复平台</strong><small>项目导入 · 独立评审 · 开发回应 · 测试评测</small></div></div><span class="top-note">补丁 → 评审 → 逐条回应 → 修订 → 复评</span></header>
+  <main class="shell">
+    <section class="intro"><p class="eyebrow">AI CODE REVIEW WORKSPACE</p><h1>让 AI 生成的代码接受复核</h1><p>导入项目与 AI 补丁，独立评审 Agent 提出有证据的风险，开发 Agent 逐条接受或反驳并修订；每轮都保留记录与测试证据，由你决定是否继续。</p><p id="model-status" class="model-status">AI 状态：正在检查配置…</p><p id="runtime-status" class="runtime-status"></p></section>
+    <dialog id="notice-dialog" class="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice">
+      <div class="notice-head"><h2 id="notice-title">提示</h2><button id="notice-close" type="button" aria-label="关闭提示">×</button></div>
+      <p id="notice"></p>
+      <div class="notice-actions"><button id="notice-confirm" class="primary" type="button">我知道了</button></div>
+    </dialog>
+    <section class="card upload-card"><div class="section-head"><div><p class="eyebrow">01 / 导入项目</p><h2>上传代码文件、ZIP 或文件夹</h2></div><span class="tag">Python 项目及前端代码</span></div>
+      <div class="upload-actions"><label class="file-button">选择 .py 文件<input id="single-input" type="file" accept=".py" hidden></label><label class="file-button">选择 ZIP<input id="zip-input" type="file" accept=".zip,application/zip" hidden></label><label class="file-button">选择文件夹<input id="folder-input" type="file" webkitdirectory directory multiple hidden></label><span>ZIP ≤ 30 MB；支持 Python、JS/TS、配置和文档文本，最多 500 个、总计 50 MB。</span></div>
+      <p id="project-status" class="hint">尚未导入项目。上传内容只保存在本机 data/projects 目录。</p>
+    </section>
+    <section class="card knowledge-card"><div class="section-head"><div><p class="eyebrow">可维护的检索资料</p><h2>报错经验库</h2></div><span id="knowledge-count">加载中</span></div>
+      <p class="hint">修复或评测结束后自动根据运行证据生成未验证案例，并尝试用模型归纳；你也可以手动新增、编辑和验证。保存或修改后，下次检索会更新向量索引。</p>
+      <div id="knowledge-list" class="knowledge-list"></div>
+      <button id="knowledge-new" class="secondary" type="button">新增案例</button>
+      <form id="knowledge-form" hidden><input id="knowledge-id" type="hidden"><div class="knowledge-fields">
+        <label>标题<input id="knowledge-title" required maxlength="120"></label>
+        <label>错误特征／报错原文<input id="knowledge-pattern" required maxlength="500" placeholder="例如 ModuleNotFoundError: No module named 'src'"></label>
+        <label>可能原因<textarea id="knowledge-cause" required maxlength="1500"></textarea></label>
+        <label>处理方法<textarea id="knowledge-solution" required maxlength="2500"></textarea></label>
+        <label>来源或验证记录<input id="knowledge-source" maxlength="300" placeholder="例如项目名、测试记录或文档链接"></label>
+      </div><label class="knowledge-verified"><input id="knowledge-verified" type="checkbox"> 已复现并验证处理方法</label>
+      <div class="actions"><button class="primary" type="submit">保存案例</button><button id="knowledge-cancel" class="secondary" type="button">取消</button></div>
+      </form>
+    </section>
+    <div class="layout">
+      <section class="card task-card"><div class="section-head"><div><p class="eyebrow">02 / 选择问题</p><h2 id="task-heading">选择待修复问题</h2></div><span id="task-mode-tag" class="tag">内置示例</span></div>
+        <div id="project-workspace" hidden><div class="project-grid"><div><label for="project-file">选择要修复的 Python 文件</label><select id="project-file"></select></div><div><label for="project-issue">补充描述（可选）</label><textarea id="project-issue" rows="3" maxlength="2000" placeholder="可留空，系统会按语法检查结果或默认评审规则继续。"></textarea></div></div>
+          <div class="source-head"><strong>已上传文件</strong><span id="project-path"></span></div><pre id="project-source" class="code project-source"></pre>
+          <div class="actions"><button id="project-syntax-button" class="secondary">检查项目语法</button><button id="project-search-button" class="secondary">检索其他文件（RAG）</button><button id="project-model-button" class="primary" disabled>让模型提出修改</button></div><p id="project-model-hint" class="hint"></p>
+          <label for="external-patch">粘贴其他 AI 生成的完整 Git diff（可含多个文件）</label><textarea id="external-patch" class="patch-input" rows="5" placeholder="diff --git a/src/a.py b/src/a.py ...&#10;diff --git a/src/b.py b/src/b.py ..."></textarea>
+          <p class="hint">不粘贴补丁：逐批评审上传文件夹中的全部文本文件；粘贴 Git diff：逐批评审全部改动文件。两种方式都会检查所有 Python 文件语法，并在测试环境就绪时运行现有项目测试。</p>
+          <div class="actions"><button id="project-review-button" class="primary" type="button">评审整个项目（文件夹）</button><button id="external-review-button" class="secondary" type="button">仅评审所选文件的补丁</button></div>
+          <div id="retrieval-panel" class="issue" hidden><strong>检索到的代码上下文</strong><p id="retrieval-mode" class="hint"></p><div id="retrieval-hits"></div></div>
+          <div id="project-knowledge" class="issue" hidden><strong>相关报错案例</strong><p id="project-knowledge-mode" class="hint"></p><div id="project-knowledge-hits"></div></div>
+          <button id="use-sample-button" class="text-button">切换到内置示例</button>
+        </div>
+        <div id="sample-workspace">
+        <label for="task-select">任务</label><select id="task-select"></select>
+        <div id="task-issue" class="issue"></div>
+        <div class="source-head"><strong>故障代码</strong><span id="source-path"></span></div><pre id="source-code" class="code"></pre>
+        <div class="actions"><button id="example-button" class="primary">运行示例修复</button><button id="model-button" class="secondary">让模型提出修复</button></div>
+        <p id="model-hint" class="hint">示例修复使用预置补丁，不代表 AI 自动完成。模型功能需要单独配置。</p>
+        <button id="use-project-button" class="text-button" hidden>返回已上传项目</button>
+        </div>
+      </section>
+      <section class="card result-card"><div class="section-head"><div><p class="eyebrow">03 / 处理结果</p><h2 id="result-heading">修复与评测</h2></div><span id="run-state" class="tag muted">尚未运行</span></div>
+        <p id="run-note" class="hint">运行后将在这里显示修复前后的测试结果与代码改动。</p>
+        <div class="actions"><button id="test-proposal" class="primary" hidden>我已查看补丁，运行测试</button><button id="test-project" class="primary" hidden>在 Docker 中运行项目测试</button><button id="start-review-button" class="secondary" hidden>开始独立代码评审</button><a id="download-report" class="report-button" hidden>下载本次评测报告</a></div>
+        <p id="test-availability" class="test-availability" hidden></p>
+        <div class="result-grid"><div><h3 id="before-title">修复前测试</h3><p id="before-meta" class="meta">—</p><pre id="before-output" class="output">等待运行</pre></div><div><h3 id="after-title">修复后测试</h3><p id="after-meta" class="meta">—</p><pre id="after-output" class="output">等待运行</pre></div></div>
+        <h3>代码改动 Diff</h3><pre id="diff-output" class="diff">等待运行</pre>
+        <div class="result-insights"><div><strong>失败分类与结论</strong><p id="classification">等待运行</p></div><div><strong>模型调用</strong><p id="model-metrics">尚未调用模型</p></div></div>
+        <div id="run-knowledge" class="issue" hidden><strong>相关报错案例</strong><p id="run-knowledge-mode" class="hint"></p><div id="run-knowledge-hits"></div></div>
+      </section>
+    </div>
+    <section class="card review-card" id="review-card"><div class="section-head"><div><p class="eyebrow">04 / AI 代码评审闭环</p><h2>评审 Agent ↔ 开发 Agent</h2></div><span id="review-status">尚未开始</span></div>
+      <p class="hint">上传文件夹或 ZIP 后，可直接在这里评审整个项目，无需先生成补丁。评审 Agent 分批检查上传的文件，给出带路径和行号的意见；开发 Agent 可接受或反驳，再进行下一轮。整个项目的 Python 语法和现有 pytest 测试也会检查。</p>
+      <div class="review-start"><strong>默认检查内容</strong><p class="hint">潜在 Bug、逻辑与边界错误、跨文件调用、异常处理、安全和回归风险、无必要的防御性代码、测试盲区。缺少业务依据的结论会标为待确认。</p><label for="review-user-notes">补充提示（可选，不替代上述检查）</label><textarea id="review-user-notes" rows="3" maxlength="2000" placeholder="例如：重点核查某个模块；本项目允许哪些输入格式；哪些行为必须保持不变。留空则只按默认检查内容评审。"></textarea><div class="actions"><button id="review-start-project" class="primary" type="button" disabled>运行整项目评审</button><span id="review-project-ready" class="hint">请先在第 01 步上传项目文件夹或 ZIP。</span></div></div>
+      <div class="actions"><button id="review-next" class="primary" hidden>运行独立评审</button><button id="review-respond" class="secondary" hidden>让开发 Agent 逐条回应并修订</button><button id="review-auto" class="secondary" hidden>自动进行最多 3 轮</button><a id="review-report" class="report-button" hidden>下载评审报告</a></div>
+      <div id="external-response-panel" class="review-start" hidden><strong>上传本地开发 AI 的返回结果</strong><p class="hint">上传回应文档即可进入下一轮；文档按“R1-1：接受：理由”或“R1-2：反驳：理由”逐条写。修改后的代码、Git diff、项目 ZIP 或文件夹均为可选参考。若未上传代码，下一轮仍检查原代码，并将接受的意见标为尚未修复。只上传代码时，缺失的逐条理由会标记为“未回应”。</p><div class="actions"><label class="file-button">选择回应文档<input id="external-response-doc" type="file" accept=".json,.md,.txt,.docx" hidden></label><label class="file-button">选择补丁／代码／ZIP<input id="external-response-code" type="file" accept=".diff,.patch,.py,.js,.jsx,.ts,.tsx,.html,.css,.json,.toml,.yaml,.yml,.ini,.cfg,.zip" multiple hidden></label><label class="file-button">选择修改后文件夹<input id="external-response-folder" type="file" webkitdirectory directory multiple hidden></label></div><p id="external-response-selection" class="hint">尚未选择开发 AI 的返回文件。</p><div class="actions"><button id="external-response-submit" class="primary" type="button">提交开发结果，准备下一轮</button><button id="external-response-clear" class="secondary" type="button">清空选择</button></div></div>
+      <p id="review-progress" class="hint"></p><div id="review-rounds" class="review-rounds"></div><div id="review-current" hidden><h3>当前完整补丁</h3><pre id="review-diff" class="diff"></pre></div>
+    </section>
+    <section class="card benchmark-card"><div class="section-head"><div><p class="eyebrow">05 / 真实仓库任务</p><h2>SWE-bench Verified 任务目录</h2></div><span id="benchmark-count">正在载入</span></div><p class="hint">以下是真实 GitHub 问题及固定提交。选择任务后，可让 mini-SWE-agent 检索仓库、生成补丁并交给官方评测器；也可以提交已有的 Git diff。</p><div id="benchmark-list" class="benchmark-list"></div><div id="benchmark-detail" class="issue" hidden></div><div id="benchmark-submit" hidden><div class="actions"><button id="benchmark-agent" class="primary">Agent + RAG 修复并评测</button><button id="benchmark-agent-baseline" class="secondary">普通 Agent 对照</button><span id="benchmark-agent-hint" class="hint"></span></div><label for="benchmark-patch">已有 Git diff 补丁</label><textarea id="benchmark-patch" rows="8" placeholder="粘贴模型或 Agent 生成的 git diff"></textarea><div class="actions"><button id="benchmark-run" class="secondary">运行官方评测</button><button id="benchmark-cancel" class="secondary" type="button" hidden>中断修复／评测</button><a id="benchmark-report" class="report-button" hidden>下载评测报告</a><span id="benchmark-run-hint" class="hint"></span></div><p id="benchmark-metrics" class="hint" hidden></p><pre id="benchmark-result" class="output" hidden></pre><p id="benchmark-learning-status" class="hint" hidden></p><div id="benchmark-rag" class="issue" hidden><strong>Agent 检索证据</strong><p id="benchmark-rag-mode" class="hint"></p><div id="benchmark-rag-hits"></div></div><div id="benchmark-diff-wrap" hidden><h3>本次补丁 Diff</h3><pre id="benchmark-diff" class="diff"></pre></div></div></section>
+    <section class="card knowledge-results" id="benchmark-knowledge" hidden><div class="section-head"><div><p class="eyebrow">报错经验库</p><h2>本次任务的排查线索</h2></div></div><p id="benchmark-knowledge-mode" class="hint"></p><div id="benchmark-knowledge-hits"></div></section>
+    <section class="card" id="benchmark-comparison" hidden><div class="section-head"><div><p class="eyebrow">真实任务对照</p><h2>普通 Agent 与 Agent + RAG</h2></div></div><div id="benchmark-comparison-rows" class="comparison-grid"></div><p class="hint">仅展示本机各方式最近一次运行；费用来自 Agent 轨迹，不含 RAG 向量调用。单个任务结果不能代表总体成功率。</p></section>
+    <section class="card history-card"><div class="section-head"><div><p class="eyebrow">06 / 记录</p><h2>最近运行</h2></div><div><span id="database-name">保存于本机数据库</span> <a class="report-button" href="/api/reports/summary" download="aicoding-summary.html">下载汇总报告</a></div></div><div id="history" class="history"></div></section>
+    <p class="footnote">内置任务当前使用本机 pytest；上传项目只有在 Docker 镜像就绪且包含 tests/test_*.py 时才能运行容器测试。语法通过和现有测试通过都不等于已覆盖全部问题。远程模型会收到所选文件及部分项目上下文，可能产生费用。</p>
+  </main>
+  <script src="/app.js?v=optional-description"></script>
+</body>
+</html>

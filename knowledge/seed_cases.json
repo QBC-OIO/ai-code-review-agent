@@ -1,0 +1,32 @@
+[
+  {
+    "id": "mini-swe-agent-yaml-config",
+    "title": "mini-SWE-agent 找不到自定义配置文件",
+    "error_pattern": "Could not find config file; rag_agent.json; rag_agent.yaml; FileNotFoundError",
+    "cause": "mini-SWE-agent 的 --config 参数按 YAML 文件名查找配置，传入 .json 会被改为 .yaml。",
+    "solution": "把覆盖配置写成有效 YAML，并以 .yaml 后缀传给 --config；重新运行并确认 Agent 容器已经启动。",
+    "source": "本项目 Agent + RAG 首次运行的配置错误与修复记录",
+    "verified": true,
+    "updated_at": "2026-11-04T00:00:00+00:00"
+  },
+  {
+    "id": "docker-pull-eof",
+    "title": "Docker 拉取评测镜像时连接中断",
+    "error_pattern": "docker pull EOF; registry-1.docker.io; failed to copy; httpReadSeeker",
+    "cause": "镜像下载或 registry 连接在传输过程中中断，Agent 尚未进入代码修复阶段。",
+    "solution": "先检查 Docker 服务与网络，重试拉取对应镜像；用 docker image inspect 确认镜像完整后再重新提交任务。不要把此错误判为模型修复失败。",
+    "source": "本项目 Astropy 任务的环境错误；处理方法尚未在该任务验证",
+    "verified": false,
+    "updated_at": "2026-11-04T00:00:00+00:00"
+  },
+  {
+    "id": "pytest-collect-unrelated-projects",
+    "title": "pytest 收集到数据目录中的其他项目测试",
+    "error_pattern": "pytest collection error; ModuleNotFoundError: No module named 'src'; data/projects; test_output.txt doctest",
+    "cause": "直接从项目根目录执行 pytest 时，测试发现范围过大，把导入项目和评测日志也当成当前项目测试。",
+    "solution": "在 pytest.ini 中把 testpaths 限定为本项目 tests 目录，再运行 pytest；不要通过修改被导入项目源码来掩盖收集范围问题。",
+    "source": "本项目测试收集错误与 pytest.ini 修复记录",
+    "verified": true,
+    "updated_at": "2026-11-04T00:00:00+00:00"
+  }
+]
